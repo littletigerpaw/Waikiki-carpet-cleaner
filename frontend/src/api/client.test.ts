@@ -66,8 +66,8 @@ describe('api client', () => {
 })
 
 describe('assetUrl', () => {
-  it('keeps absolute URLs (Firebase Storage) unchanged', () => {
-    const url = 'https://firebasestorage.googleapis.com/v0/b/app/o/task-photos%2Fa.jpg?alt=media&token=t'
+  it('keeps absolute URLs (Vercel Blob) unchanged', () => {
+    const url = 'https://abc123.public.blob.vercel-storage.com/task-photos/0123abcd.jpg'
     expect(assetUrl(url)).toBe(url)
   })
   it('leaves relative API paths relative in dev', () => {

@@ -35,9 +35,10 @@ class Config:
         if o.strip()
     ]
 
-    # Photos: Firebase Storage when FIREBASE_STORAGE_BUCKET is set, else local disk
-    FIREBASE_STORAGE_BUCKET = os.getenv("FIREBASE_STORAGE_BUCKET")  # e.g. my-app.firebasestorage.app
-    FIREBASE_SERVICE_ACCOUNT = os.getenv("FIREBASE_SERVICE_ACCOUNT")  # service-account JSON
+    # Photos: Vercel Blob when a Blob store is connected to the Vercel project
+    # (Vercel adds BLOB_STORE_ID, and BLOB_READ_WRITE_TOKEN if you tick that box);
+    # otherwise the local uploads/ folder
+    BLOB_ENABLED = bool(os.getenv("BLOB_READ_WRITE_TOKEN") or os.getenv("BLOB_STORE_ID"))
     UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", os.path.join(BASE_DIR, "uploads"))
     # Vercel rejects request bodies over 4.5 MB; the browser shrinks photos first
     MAX_CONTENT_LENGTH = 4 * 1024 * 1024
@@ -51,5 +52,4 @@ class TestConfig(Config):
     # In-memory SQLite by default; CI sets TEST_DATABASE_URL to run on real PostgreSQL
     SQLALCHEMY_DATABASE_URI = os.getenv("TEST_DATABASE_URL", "sqlite://")
     SQLALCHEMY_ENGINE_OPTIONS = {}
-    FIREBASE_STORAGE_BUCKET = None
-    FIREBASE_SERVICE_ACCOUNT = None
+    BLOB_ENABLED = False

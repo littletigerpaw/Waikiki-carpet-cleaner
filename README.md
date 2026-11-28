@@ -11,7 +11,7 @@ photos of finished units straight from their phone camera.
 | Frontend | React, Vite, TypeScript, React Router, Vitest + Testing Library |
 | Backend  | Python, Flask, SQLAlchemy, Flask-Migrate (Alembic), JWT auth, pytest |
 | Database | SQLite (local) · PostgreSQL on Neon (production) |
-| Photos   | Local `uploads/` folder (local) · Firebase Storage (production) |
+| Photos   | Local `uploads/` folder (local) · Vercel Blob (production) |
 | Hosting  | Vercel services (React + Flask in one project, one domain) · GitHub Actions (CI + migrations) |
 
 ## Features
@@ -57,7 +57,7 @@ Put the phone on the same Wi-Fi as your computer and open the **Network** URL th
 
 ## Tests
 ```bash
-cd backend && pytest          # API tests: auth, permissions, tasks, photos, Firebase storage, config
+cd backend && pytest          # API tests: auth, permissions, tasks, photos, Vercel Blob storage, config
 cd frontend && npm test       # login page, route guards, API client, photo compression
 ```
 GitHub Actions runs both suites (backend on SQLite **and** real PostgreSQL), lint, a type-checked
@@ -74,40 +74,31 @@ flask db upgrade                            # applies it
 Commit the new migration file. When you push to `main`, GitHub Actions applies it to the
 production database (once the `DATABASE_URL` secret is set, see below).
 
-## Deploy (Vercel + Neon + Firebase Storage)
+## Deploy (Vercel + Neon + Vercel Blob)
 
 ```
 Browser ──► Vercel project (one domain, two services from vercel.json)
               ├── /api/*  → "backend" service  (Flask, backend/app.py)
               │                ├─► Neon PostgreSQL   (users, tasks)
-              │                └─► Firebase Storage  (photos)
+              │                └─► Vercel Blob       (photos)
               └── /*      → "frontend" service (Vite build of frontend/,
                                                 unknown paths → index.html)
 ```
 Flask receives the full path (e.g. `/api/auth/login`), which is why every route starts with `/api`.
 The browser calls `/api/...` on the same domain, so there's no CORS and no API URL to configure.
 
-### 1. Firebase Storage (photos)
-1. [console.firebase.google.com](https://console.firebase.google.com) → **Add project**.
-2. **Build → Storage → Get started** (production mode is fine; the server uses an admin key).
-   Copy the bucket name shown at the top, e.g. `your-project.firebasestorage.app`.
-   *Newer Firebase projects need the pay-as-you-go **Blaze** plan to use Storage. It has a
-   free allowance (about 5 GB), so a small company normally pays $0; set a budget alert anyway.*
-3. **Project settings (⚙) → Service accounts → Generate new private key**. A JSON file downloads.
-   Treat it like a password: never commit it or share it.
-
-### 2. Vercel project (site + API)
+### 1. Vercel project (site + API)
 1. [vercel.com](https://vercel.com) → **Add New → Project** → import this GitHub repo.
    Leave **Root Directory** as the repo root: `vercel.json` defines the two services.
-2. **Storage → Create Database → Neon (Postgres)** and connect it to the project.
-   This adds `DATABASE_URL` automatically.
-3. **Settings → Environment Variables** (Production), add:
-   | Name | Value |
-   |------|-------|
-   | `SECRET_KEY` | output of `python3 -c "import secrets; print(secrets.token_hex(32))"` |
-   | `FIREBASE_STORAGE_BUCKET` | bucket name from step 1.2 |
-   | `FIREBASE_SERVICE_ACCOUNT` | paste the **entire contents** of the JSON file from step 1.3 |
-4. **Deployments → Redeploy** so the new variables take effect.
+2. **Settings → Environment Variables** (Production): add `SECRET_KEY` = output of
+   `python3 -c "import secrets; print(secrets.token_hex(32))"`.
+
+### 2. Database and photo storage (Vercel → Storage tab)
+1. **Create Database → Neon (Postgres)** → connect to the project. Adds `DATABASE_URL`.
+2. **Create → Blob** → access **Public** → connect to the project (Production), and tick
+   **Add a read-write token env var**. Adds `BLOB_STORE_ID` and `BLOB_READ_WRITE_TOKEN`.
+   *Hobby plan: 1 GB storage + 10 GB transfer per month, never billed; Blob pauses if exceeded.*
+3. Redeploy (push to `main`, or GitHub → Actions → CI → **Run workflow**).
 
 ### 3. Create the tables and your manager login (one time, from your computer)
 Copy the Neon connection string (Vercel → Storage → your database → `DATABASE_URL`), then:
@@ -145,8 +136,8 @@ way code reaches production. To deploy by hand in an emergency: `npx vercel@68.0
 > **Notes**
 > - Photos are shrunk in the browser (max 2000px JPEG) before upload, because Vercel limits
 >   each request to 4.5 MB. Multiple photos upload one at a time.
-> - Photo links contain a random token: anyone with the exact link can view the photo,
->   but links can't be guessed.
+> - Photo links use random 32-character names: anyone with the exact link can view the
+>   photo, but links can't be guessed. Deleted photos can stay in Vercel's cache for ~1 minute.
 > - Vercel and Neon free tiers suit a small team. Neon's free database pauses when idle,
 >   so the first request after a quiet period can take a second or two.
 

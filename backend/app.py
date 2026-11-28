@@ -17,9 +17,9 @@ def create_app(config_class=Config):
     if app.config["APP_ENV"] == "production":
         if app.config["SECRET_KEY"] == DEV_SECRET:
             raise RuntimeError("Set the SECRET_KEY environment variable in production")
-        if not app.config["FIREBASE_STORAGE_BUCKET"]:
+        if not app.config["BLOB_ENABLED"]:
             app.logger.warning(
-                "FIREBASE_STORAGE_BUCKET is not set: photo uploads will not work "
+                "No Vercel Blob store is connected: photo uploads will not work "
                 "on hosts without a permanent disk (like Vercel)."
             )
 

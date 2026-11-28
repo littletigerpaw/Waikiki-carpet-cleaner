@@ -8,4 +8,6 @@ PyJWT==2.15.1
 python-dotenv==1.2.1
 Werkzeug==3.1.9
 psycopg2-binary==2.9.12
-google-cloud-storage==3.9.0
+# Needs Python 3.11+ (Vercel and CI use 3.12); skipped on older local Python,
+# where photos are saved to the local uploads/ folder instead
+vercel-blob==0.6.0; python_version >= "3.11"

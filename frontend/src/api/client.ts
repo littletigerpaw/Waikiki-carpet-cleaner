@@ -10,7 +10,7 @@ const TOKEN_KEY = 'token'
  */
 export const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
-/** Photo URLs are either absolute (Firebase Storage) or relative to the API (/api/uploads/...). */
+/** Photo URLs are either absolute (Vercel Blob) or relative to the API (/api/uploads/...). */
 export const assetUrl = (url: string) => (/^https?:\/\//.test(url) ? url : `${API_BASE}${url}`)
 
 export const tokenStore = {
