@@ -30,6 +30,13 @@ describe('api client', () => {
     expect(url).toBe('/api/employee/tasks/5/photos')
     expect(init.body).toBeInstanceOf(FormData)
     expect(init.headers['Content-Type']).toBeUndefined()
+    expect((init.body as FormData).get('kind')).toBe('after') // default
+  })
+
+  it('sends the photo kind (before/after)', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, {}))
+    await api.uploadPhotos(5, [new File(['x'], 'a.png', { type: 'image/png' })], 'before')
+    expect((fetchMock.mock.calls[0][1].body as FormData).get('kind')).toBe('before')
   })
 
   it('uploads several photos one request at a time and returns the final task', async () => {

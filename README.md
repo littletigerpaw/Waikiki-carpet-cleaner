@@ -20,7 +20,12 @@ photos of finished units straight from their phone camera.
   (search, status, employee, date range), add employees, deactivate / reactivate employees
 - **Data clean-up (managers):** bulk-delete completed cleanings older than 30 days–1 year (with a
   preview), permanently delete deactivated employees, delete any photo
-- **Employees:** today's and upcoming cleanings, update status, take or upload photos
+- **Properties:** each unit's address, door code, notes and standard cleaning checklist, stored once
+- **Checklists:** every cleaning gets its property's checklist; cleaners must tick every item
+  before marking it Completed (managers can override)
+- **Before & after photos:** separate sections, taken straight from the phone camera
+- **Calendar (managers):** week view, drag a cleaning to another day to reschedule, tap to edit
+- **Employees:** today's and upcoming cleanings with door codes, checklists, status and photos
 - **Everyone:** My Account page with password change
 
 ## Run locally (two terminals)
@@ -157,9 +162,14 @@ way code reaches production. To deploy by hand in an emergency: `npx vercel@68.0
 | POST   | /api/manager/tasks                      | manager |
 | PATCH  | /api/manager/tasks/:id                  | manager (edit / reassign) |
 | DELETE | /api/manager/tasks/:id                  | manager |
+| GET    | /api/properties                         | logged in (includes door codes) |
+| POST   | /api/properties                         | manager (`checklist`: list of strings) |
+| PATCH  | /api/properties/:id                     | manager |
+| DELETE | /api/properties/:id                     | manager (cleanings are kept, unlinked) |
 | GET    | /api/employee/tasks                     | employee |
+| PATCH  | /api/employee/tasks/:id/checklist/:itemId | employee (`{"done": true}`) |
 | PATCH  | /api/employee/tasks/:id                 | employee (status) |
-| POST   | /api/employee/tasks/:id/photos          | employee (multipart, field `photos`) |
+| POST   | /api/employee/tasks/:id/photos          | employee (multipart: `photos`, `kind` = before/after) |
 | DELETE | /api/employee/tasks/:id/photos/:photoId | employee |
 | GET    | /api/uploads/:filename                  | local dev photo storage only |
 | GET    | /api/health                             | health check |

@@ -1,5 +1,5 @@
 import { compressImage } from '../image'
-import type { CleanupSummary, ManagerDashboard, Role, Task, TaskInput, TaskStatus, User } from '../types'
+import type { CleanupSummary, ManagerDashboard, PhotoKind, Property, PropertyInput, Role, Task, TaskInput, TaskStatus, User } from '../types'
 
 const TOKEN_KEY = 'token'
 
@@ -84,15 +84,25 @@ export const api = {
   setEmployeeActive: (id: number, is_active: boolean) =>
     request<{ employee: User; unassigned_tasks: number }>(`/manager/employees/${id}`, json('PATCH', { is_active })),
 
+  // Properties (everyone can read; managers can change)
+  properties: () => request<Property[]>('/properties'),
+  createProperty: (p: PropertyInput) => request<Property>('/properties', json('POST', p)),
+  updateProperty: (id: number, p: Partial<PropertyInput>) => request<Property>(`/properties/${id}`, json('PATCH', p)),
+  deleteProperty: (id: number) =>
+    request<{ message: string; tasks_unlinked: number }>(`/properties/${id}`, { method: 'DELETE' }),
+
   // Employee
   myTasks: () => request<Task[]>('/employee/tasks'),
+  setChecklistItem: (taskId: number, itemId: number, done: boolean) =>
+    request<Task>(`/employee/tasks/${taskId}/checklist/${itemId}`, json('PATCH', { done })),
   updateTaskStatus: (id: number, status: TaskStatus) =>
     request<Task>(`/employee/tasks/${id}`, json('PATCH', { status })),
   /** Shrinks each photo, then uploads them one per request (keeps each under Vercel's limit). */
-  uploadPhotos: async (taskId: number, files: FileList | File[]) => {
+  uploadPhotos: async (taskId: number, files: FileList | File[], kind: PhotoKind = 'after') => {
     let task: Task | null = null
     for (const original of Array.from(files)) {
       const form = new FormData()
+      form.append('kind', kind)
       form.append('photos', await compressImage(original))
       task = await request<Task>(`/employee/tasks/${taskId}/photos`, { method: 'POST', body: form })
     }

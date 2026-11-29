@@ -192,3 +192,38 @@ button.stat-card:hover { border-color: var(--ocean); }
 .cleanup-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin: 0.5rem 0; }
 .cleanup-row label { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .btn-danger:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Checklists */
+.checklist { border-top: 1px solid var(--border); margin-top: 0.75rem; padding-top: 0.6rem; }
+.checklist-head { display: flex; justify-content: space-between; align-items: baseline; }
+.checklist ul { list-style: none; padding: 0; margin: 0.4rem 0 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.checklist li label { display: flex; align-items: flex-start; gap: 0.55rem; padding: 0.35rem 0; cursor: pointer; font-size: 0.92rem; font-weight: 400; flex-direction: row; }
+.checklist li input[type='checkbox'] { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--ocean); }
+.checklist li.done span { color: var(--muted); text-decoration: line-through; }
+.checklist.readonly li { font-size: 0.9rem; padding: 0.15rem 0; }
+.door-code { background: #fef9c3; border-radius: 6px; padding: 0.25rem 0.5rem; display: inline-block; }
+
+/* Properties */
+.property-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+.property-card h3 { font-size: 1.05rem; }
+.property-form { grid-column: 1 / -1; }
+
+/* Calendar */
+.container.wide { max-width: 1400px; }
+.calendar-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; }
+.week-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; }
+.day-col { background: white; border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem; min-height: 180px; display: flex; flex-direction: column; gap: 0.4rem; transition: background 0.1s; }
+.day-col.today { border-color: var(--ocean); box-shadow: 0 0 0 1px var(--ocean); }
+.day-col.drag-over { background: #ecfeff; border-style: dashed; }
+.day-head { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); padding-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
+.day-col.today .day-head { color: var(--ocean-dark); }
+.day-empty { text-align: center; margin-top: 1rem; }
+.cal-task { font: inherit; text-align: left; border: 1px solid var(--border); border-left: 4px solid #f59e0b; background: #fffbeb; border-radius: 6px; padding: 0.4rem 0.5rem; cursor: grab; display: flex; flex-direction: column; gap: 0.1rem; color: var(--text); font-size: 0.85rem; overflow-wrap: anywhere; }
+.cal-task:active { cursor: grabbing; }
+.cal-task.status-in_progress { border-left-color: #2563eb; background: #eff6ff; }
+.cal-task.status-completed { border-left-color: #16a34a; background: #f0fdf4; }
+@media (max-width: 900px) {
+  /* Phones/tablets: one day per row instead of 7 narrow columns */
+  .week-grid { grid-template-columns: 1fr; }
+  .day-col { min-height: 0; }
+}

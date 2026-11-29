@@ -5,6 +5,7 @@ from flask_migrate import Migrate
 
 from config import DEV_SECRET, Config
 from models import User, db
+from property_routes import properties_bp
 from routes import auth_bp, employee_bp, manager_bp, uploads_bp
 
 migrate = Migrate()
@@ -32,6 +33,7 @@ def create_app(config_class=Config):
     app.register_blueprint(manager_bp)
     app.register_blueprint(employee_bp)
     app.register_blueprint(uploads_bp)
+    app.register_blueprint(properties_bp)
 
     @app.get("/api/health")
     def health():

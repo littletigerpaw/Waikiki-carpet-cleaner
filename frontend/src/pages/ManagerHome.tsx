@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { FormEvent } from 'react'
 import { api } from '../api/client'
 import CleanupCard from '../components/CleanupCard'
@@ -7,15 +8,16 @@ import Navbar from '../components/Navbar'
 import StatusBadge from '../components/StatusBadge'
 import { useAuth } from '../context/AuthContext'
 import { STATUS_LABELS } from '../types'
-import type { ManagerDashboard, Task, TaskStatus, User } from '../types'
+import type { ManagerDashboard, Property, Task, TaskStatus, User } from '../types'
 
-const emptyTask = { unit_name: '', address: '', description: '', scheduled_date: '', assigned_to_id: '' }
+const emptyTask = { property_id: '', unit_name: '', address: '', description: '', scheduled_date: '', assigned_to_id: '' }
 const emptyEmployee = { first_name: '', last_name: '', email: '', phone: '', password: '' }
 const emptyFilters = { search: '', status: '', employee: '', from: '', to: '' }
 
 export default function ManagerHome() {
   const { user } = useAuth()
   const [data, setData] = useState<ManagerDashboard | null>(null)
+  const [properties, setProperties] = useState<Property[]>([])
   const [error, setError] = useState('')
 
   const [taskForm, setTaskForm] = useState(emptyTask)
@@ -34,6 +36,7 @@ export default function ManagerHome() {
         setRefreshKey((k) => k + 1) // re-check the clean-up preview whenever tasks reload
       })
       .catch((e: Error) => setError(e.message))
+    api.properties().then(setProperties).catch(() => {})
   }, [])
 
   useEffect(load, [load])
@@ -70,6 +73,7 @@ export default function ManagerHome() {
     try {
       await api.createTask({
         ...taskForm,
+        property_id: taskForm.property_id ? Number(taskForm.property_id) : null,
         assigned_to_id: taskForm.assigned_to_id ? Number(taskForm.assigned_to_id) : null,
       })
       setTaskForm(emptyTask)
@@ -253,6 +257,11 @@ export default function ManagerHome() {
                         </td>
                         <td>
                           <StatusBadge status={t.status} />
+                          {t.checklist.length > 0 && (
+                            <div className="muted small">
+                              ✅ {t.checklist.filter((i) => i.done).length}/{t.checklist.length}
+                            </div>
+                          )}
                         </td>
                         <td>
                           {t.photos.length > 0 ? (
@@ -286,10 +295,32 @@ export default function ManagerHome() {
               <section className="card">
                 <h3>Schedule a Cleaning</h3>
                 <form className="form" onSubmit={submitTask}>
-                  <input placeholder="Unit name" required value={taskForm.unit_name}
-                    onChange={(e) => setTaskForm({ ...taskForm, unit_name: e.target.value })} />
-                  <input placeholder="Address" required value={taskForm.address}
-                    onChange={(e) => setTaskForm({ ...taskForm, address: e.target.value })} />
+                  <select
+                    value={taskForm.property_id}
+                    onChange={(e) => setTaskForm({ ...taskForm, property_id: e.target.value })}
+                    aria-label="Property"
+                  >
+                    <option value="">One-off unit (type details below)</option>
+                    {properties.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}{p.checklist.length ? ` · ${p.checklist.length}-item checklist` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {!taskForm.property_id && (
+                    <>
+                      <input placeholder="Unit name" required value={taskForm.unit_name}
+                        onChange={(e) => setTaskForm({ ...taskForm, unit_name: e.target.value })} />
+                      <input placeholder="Address" required value={taskForm.address}
+                        onChange={(e) => setTaskForm({ ...taskForm, address: e.target.value })} />
+                    </>
+                  )}
+                  {properties.length === 0 && (
+                    <p className="muted small">
+                      Tip: add your units on the <Link to="/manager/properties">Properties</Link> page to reuse their
+                      details and checklists.
+                    </p>
+                  )}
                   <textarea placeholder="Notes (optional)" rows={2} value={taskForm.description}
                     onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })} />
                   <input type="date" required value={taskForm.scheduled_date}
@@ -372,6 +403,7 @@ export default function ManagerHome() {
           <EditTaskModal
             task={editing}
             employees={data.employees}
+            properties={properties}
             onClose={() => setEditing(null)}
             onSaved={() => {
               setEditing(null)

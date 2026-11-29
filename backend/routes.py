@@ -1,9 +1,9 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import Blueprint, current_app, g, jsonify, request, send_from_directory
 
 from auth import create_token, token_required
-from models import TASK_STATUSES, Task, TaskPhoto, User, db
+from models import PHOTO_KINDS, TASK_STATUSES, Property, Task, TaskChecklistItem, TaskPhoto, User, db
 from storage import delete_photo_file, save_photo
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
@@ -22,6 +22,16 @@ def parse_date(value):
         return date.fromisoformat(value)
     except (TypeError, ValueError):
         return None
+
+
+def get_property(property_id):
+    """Return (property_or_None, error_message_or_None)."""
+    if not property_id:
+        return None, None
+    prop = db.session.get(Property, int(property_id))
+    if prop is None:
+        return None, "Property not found"
+    return prop, None
 
 
 def validate_assignee(assigned_to_id):
@@ -158,8 +168,15 @@ def set_employee_active(employee_id):
 @token_required("manager")
 def create_task():
     data = request.get_json() or {}
-    required = ("unit_name", "address", "scheduled_date")
-    missing = [f for f in required if not data.get(f)]
+    prop, err = get_property(data.get("property_id"))
+    if err:
+        return jsonify({"error": err}), 400
+    # A property supplies the unit name and address unless they're given explicitly
+    unit_name = (data.get("unit_name") or (prop.name if prop else "")).strip()
+    address = (data.get("address") or (prop.address if prop else "")).strip()
+
+    missing = [f for f, v in (("unit_name", unit_name), ("address", address),
+                              ("scheduled_date", data.get("scheduled_date"))) if not v]
     if missing:
         return jsonify({"error": f"Missing fields: {', '.join(missing)}"}), 400
 
@@ -172,12 +189,15 @@ def create_task():
         return jsonify({"error": err}), 400
 
     task = Task(
-        unit_name=data["unit_name"],
-        address=data["address"],
+        unit_name=unit_name,
+        address=address,
         description=data.get("description"),
         scheduled_date=scheduled,
         assigned_to_id=assigned_to_id,
+        property=prop,
     )
+    if prop:
+        task.copy_checklist_from(prop)
     db.session.add(task)
     db.session.commit()
     return jsonify(task.to_dict()), 201
@@ -212,6 +232,20 @@ def update_task(task_id):
         if data["status"] not in TASK_STATUSES:
             return jsonify({"error": f"Status must be one of {TASK_STATUSES}"}), 400
         task.status = data["status"]
+
+    if "property_id" in data:
+        new_prop_id = int(data["property_id"]) if data.get("property_id") else None
+        if new_prop_id != task.property_id:
+            prop, err = get_property(new_prop_id)
+            if err:
+                return jsonify({"error": err}), 400
+            task.property = prop
+            # Swap in the new property's checklist, unless the cleaner already started ticking
+            if not any(item.done for item in task.checklist):
+                if prop:
+                    task.copy_checklist_from(prop)
+                else:
+                    task.checklist = []
 
     new_assignee = int(data["assigned_to_id"]) if data.get("assigned_to_id") else None
     if "assigned_to_id" in data and new_assignee != task.assigned_to_id:
@@ -274,6 +308,7 @@ def delete_employee(employee_id):
         task.assignee_deleted = task.status == "completed"
         task.assigned_to_id = None
     TaskPhoto.query.filter_by(uploaded_by_id=employee.id).update({"uploaded_by_id": None})
+    TaskChecklistItem.query.filter_by(done_by_id=employee.id).update({"done_by_id": None})
 
     name = f"{employee.first_name} {employee.last_name}"
     db.session.delete(employee)
@@ -358,7 +393,37 @@ def update_task_status(task_id):
     if status not in TASK_STATUSES:
         return jsonify({"error": f"Status must be one of {TASK_STATUSES}"}), 400
 
+    # Cleaners must finish the checklist first (managers can still override in the edit window)
+    left = task.unfinished_checklist_items()
+    if status == "completed" and left:
+        noun = "item" if len(left) == 1 else "items"
+        return jsonify({"error": f"Finish the checklist first: {len(left)} {noun} left"}), 400
+
     task.status = status
+    db.session.commit()
+    return jsonify(task.to_dict())
+
+
+@employee_bp.patch("/tasks/<int:task_id>/checklist/<int:item_id>")
+@token_required("employee")
+def toggle_checklist_item(task_id, item_id):
+    task = get_own_task(task_id)
+    item = db.session.get(TaskChecklistItem, item_id)
+    if task is None or item is None or item.task_id != task.id:
+        return jsonify({"error": "Checklist item not found"}), 404
+    if task.status == "completed":
+        return jsonify({"error": "This cleaning is completed. Set it back to In Progress to change the checklist."}), 400
+
+    done = (request.get_json() or {}).get("done")
+    if not isinstance(done, bool):
+        return jsonify({"error": "done must be true or false"}), 400
+
+    item.done = done
+    item.done_at = datetime.utcnow() if done else None
+    item.done_by_id = g.current_user.id if done else None
+    # Ticking the first item means the cleaning has started
+    if done and task.status == "pending":
+        task.status = "in_progress"
     db.session.commit()
     return jsonify(task.to_dict())
 
@@ -374,6 +439,10 @@ def upload_photos(task_id):
     if not files or all(f.filename == "" for f in files):
         return jsonify({"error": "No photos selected"}), 400
 
+    kind = request.form.get("kind", "after")
+    if kind not in PHOTO_KINDS:
+        return jsonify({"error": f"kind must be one of {PHOTO_KINDS}"}), 400
+
     allowed = current_app.config["ALLOWED_IMAGE_EXTENSIONS"]
     for f in files:
         ext = f.filename.rsplit(".", 1)[-1].lower() if "." in f.filename else ""
@@ -384,7 +453,7 @@ def upload_photos(task_id):
         ext = f.filename.rsplit(".", 1)[-1].lower()
         key, url = save_photo(f, ext)
         db.session.add(
-            TaskPhoto(task=task, filename=key, url=url, uploaded_by_id=g.current_user.id)
+            TaskPhoto(task=task, filename=key, url=url, kind=kind, uploaded_by_id=g.current_user.id)
         )
 
     db.session.commit()

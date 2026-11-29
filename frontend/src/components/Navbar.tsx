@@ -20,7 +20,15 @@ export default function Navbar() {
       {user && (
         <>
           <nav className="nav-links">
-            <NavLink to={homePathFor(user.role)}>Home</NavLink>
+            <NavLink to={homePathFor(user.role)} end>
+              {user.role === 'manager' ? 'Dashboard' : 'Home'}
+            </NavLink>
+            {user.role === 'manager' && (
+              <>
+                <NavLink to="/manager/calendar">Calendar</NavLink>
+                <NavLink to="/manager/properties">Properties</NavLink>
+              </>
+            )}
             <NavLink to="/account">My Account</NavLink>
           </nav>
           <div className="nav-right">
