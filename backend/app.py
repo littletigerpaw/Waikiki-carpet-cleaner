@@ -1,6 +1,5 @@
 import click
 from flask import Flask, jsonify
-from flask_cors import CORS
 from flask_migrate import Migrate
 
 from config import DEV_SECRET, Config
@@ -27,7 +26,6 @@ def create_app(config_class=Config):
     db.init_app(app)
     # render_as_batch lets migrations alter columns on SQLite too
     migrate.init_app(app, db, render_as_batch=True)
-    CORS(app, origins=app.config["FRONTEND_ORIGINS"])
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(manager_bp)

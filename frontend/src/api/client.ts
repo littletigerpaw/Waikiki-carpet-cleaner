@@ -3,15 +3,10 @@ import type { CleanupSummary, ManagerDashboard, PhotoKind, Property, PropertyInp
 
 const TOKEN_KEY = 'token'
 
-/**
- * Where the Flask API lives. Normally empty: requests go to /api on the same site
- * (Vite proxies it to Flask in dev; Vercel routes it to the Python function in
- * production). Set VITE_API_URL only if the API is hosted on a different domain.
+/*
+ * The API is always on the same site under /api: Vite forwards it to Flask in
+ * development, and Vercel routes it to the backend service in production.
  */
-export const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
-
-/** Photo URLs are either absolute (Vercel Blob) or relative to the API (/api/uploads/...). */
-export const assetUrl = (url: string) => (/^https?:\/\//.test(url) ? url : `${API_BASE}${url}`)
 
 export const tokenStore = {
   get: () => localStorage.getItem(TOKEN_KEY),
@@ -31,7 +26,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = tokenStore.get()
   // For file uploads (FormData) the browser must set Content-Type itself
   const isForm = options.body instanceof FormData
-  const res = await fetch(`${API_BASE}/api${path}`, {
+  const res = await fetch(`/api${path}`, {
     ...options,
     headers: {
       ...(isForm ? {} : { 'Content-Type': 'application/json' }),

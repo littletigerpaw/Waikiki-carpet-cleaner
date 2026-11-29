@@ -27,14 +27,6 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}  # survive dropped DB connections
     TOKEN_EXPIRES_HOURS = 8
 
-    # Only needed if the frontend is served from a different domain than the API.
-    # On Vercel both share one domain, so this is just for local development.
-    FRONTEND_ORIGINS = [
-        o.strip()
-        for o in os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").split(",")
-        if o.strip()
-    ]
-
     # Photos: Vercel Blob when a Blob store is connected to the Vercel project
     # (Vercel adds BLOB_STORE_ID, and BLOB_READ_WRITE_TOKEN if you tick that box);
     # otherwise the local uploads/ folder

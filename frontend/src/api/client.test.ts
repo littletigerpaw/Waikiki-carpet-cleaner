@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, assetUrl } from './client'
+import { api, ApiError } from './client'
 
 const jsonResponse = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -72,12 +72,3 @@ describe('api client', () => {
   })
 })
 
-describe('assetUrl', () => {
-  it('keeps absolute URLs (Vercel Blob) unchanged', () => {
-    const url = 'https://abc123.public.blob.vercel-storage.com/task-photos/0123abcd.jpg'
-    expect(assetUrl(url)).toBe(url)
-  })
-  it('leaves relative API paths relative in dev', () => {
-    expect(assetUrl('/api/uploads/abc.png')).toBe('/api/uploads/abc.png')
-  })
-})
